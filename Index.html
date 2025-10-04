@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personlig Guide för Dataradering</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .hidden-section { display: none; }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4ade80; /* green-400 */
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .copied-feedback {
+            position: absolute;
+            top: -2.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #16a34a; /* green-600 */
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white rounded-xl p-6 md:p-8 max-w-4xl w-full shadow-lg">
+        
+        <!-- SEARCH PHASE -->
+        <div id="search-phase">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Hitta var din data finns</h1>
+                <p class="text-gray-500 mt-2 max-w-2xl mx-auto">Ange dina uppgifter för att se vilka tjänster som kan vara relevanta för dig.</p>
+            </div>
+            <div class="max-w-xl mx-auto">
+                <div class="space-y-4">
+                    <div>
+                        <label for="search-name" class="block text-sm font-medium text-gray-700">Fullständigt namn</label>
+                        <input type="text" id="search-name" placeholder="Eva Andersson" class="mt-1 block w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                    </div>
+                </div>
+                <div class="text-center mt-8">
+                    <button id="start-search-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg transition duration-300 text-lg">
+                        Visa relevanta tjänster
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- LOADING PHASE -->
+        <div id="loading-phase" class="hidden-section text-center py-12">
+            <div class="loader mx-auto"></div>
+            <p class="mt-4 text-gray-600 font-medium">Analyserar dina uppgifter...</p>
+        </div>
+
+        <!-- SELECTION PHASE -->
+        <div id="selection-phase" class="hidden-section">
+            <div class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-800">Relevanta Tjänster</h1>
+                <p class="text-gray-500 mt-2 max-w-2xl mx-auto">Baserat på dina uppgifter rekommenderar vi följande. Välj vilka du vill agera på.</p>
+            </div>
+            
+            <div id="results-container" class="space-y-8">
+                <!-- Results will be injected here -->
+            </div>
+
+            <div class="text-center mt-8">
+                 <button id="start-wizard-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg transition duration-300 disabled:bg-gray-400 disabled:cursor-not-allowed text-lg" disabled>
+                    Starta Guiden (<span id="selected-count">0</span> valda)
+                </button>
+            </div>
+        </div>
+
+        <!-- WIZARD PHASE -->
+        <div id="wizard-phase" class="hidden-section">
+             <div class="text-center mb-6">
+                <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Din Personliga Guide</h1>
+                <p class="text-gray-500 mt-2">Följ stegen nedan för att slutföra din plan.</p>
+            </div>
+
+            <div class="mb-6">
+                <div class="flex justify-between mb-1">
+                    <span class="text-base font-medium text-green-700">Framsteg</span>
+                    <span id="progress-text" class="text-sm font-medium text-green-700"></span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                    <div id="progress-bar" class="bg-green-600 h-2.5 rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div id="wizard-step"></div>
+
+            <div class="mt-8 flex flex-col md:flex-row justify-between items-center">
+                <div class="text-sm text-gray-600 mb-4 md:mb-0 text-center md:text-left">
+                    Gillar du denna gratistjänst? 
+                    <a href="#" class="text-green-600 font-semibold hover:underline">Överväg en donation!</a>
+                </div>
+                <button id="next-button" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-6 rounded-lg transition duration-300 disabled:bg-gray-400" disabled>
+                    Nästa
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const ALL_SERVICES = [
+            // BankID Services
+            { id: 'hitta', name: 'Hitta.se', type: 'personsok', method: 'bankid', description: 'Personsök, adresser, telefonnummer.', instructions: ['Klicka på knappen för att öppna Hitta.se:s formulär.', 'Fyll i ditt personnummer och signera med BankID.'], url: 'https://www.hitta.se/ta-bort-mina-uppgifter' },
+            { id: 'ratsit', name: 'Ratsit', type: 'personsok', method: 'bankid', description: 'Kreditupplysning, inkomst, anmärkningar.', instructions: ['Gå till deras sida för att dölja dig som privatperson.', 'Processen kräver identifiering med BankID.'], url: 'https://www.ratsit.se/info/dolj-mig-som-privatperson' },
+
+            // Email Services
+            { id: 'eniro', name: 'Eniro', type: 'personsok', method: 'email', description: 'Personsök, adresser, telefonnummer.', contactEmail: 'privatpersoner@eniro.com', subject: 'Begäran om borttagning av personuppgifter (GDPR)', emailBody: 'Hej,\n\nJag heter [DITT NAMN HÄR] och med hänvisning till Artikel 17 i GDPR ("rätten att bli bortglömd") begär jag härmed att ni raderar alla personuppgifter ni har om mig i era system och publika söktjänster.\n\nMina uppgifter för identifiering är:\nNamn: [DITT NAMN HÄR]\nPersonnummer: [DITT PERSONNUMMER HÄR]\n\nVänligen bekräfta när raderingen är genomförd.\n\nTack på förhand.\n\nMed vänlig hälsning,\n[DITT NAMN HÄR]' },
+            { id: 'mrkoll', name: 'MrKoll', type: 'personsok', method: 'email', description: 'Personsök, inkomst, domar.', contactEmail: 'info@mrkoll.se', subject: 'Begäran om spärr av uppgifter (GDPR)', emailBody: 'Hej,\n\nJag heter [DITT NAMN HÄR] och jag vill med hänvisning till GDPR begära att mina uppgifter spärras från er publika söktjänst.\n\nMina uppgifter för identifiering är:\nNamn: [DITT NAMN HÄR]\nAdress: [DIN ADRESS HÄR]\nPersonnummer: [DITT PERSONNUMMER HÄR]\n\nVänligen bekräfta när spärren är aktiverad.\n\nMed vänlig hälsning,\n[DITT NAMN HÄR]' },
+            { id: 'truecaller', name: 'Truecaller', type: 'telefon', method: 'manual', description: 'Telefonnummer, nummerpresentation.', instructions: ['Truecaller har en dedikerad webbsida för borttagning.', 'Klicka på knappen nedan och fyll i ditt telefonnummer för att bli borttagen.', 'Notera att om du använder appen kommer ditt nummer att listas igen.'], url: 'https://www.truecaller.com/unlisting' },
+        ];
+        
+        const searchPhase = document.getElementById('search-phase');
+        const loadingPhase = document.getElementById('loading-phase');
+        const selectionPhase = document.getElementById('selection-phase');
+        const wizardPhase = document.getElementById('wizard-phase');
+
+        const startSearchBtn = document.getElementById('start-search-btn');
+        const resultsContainer = document.getElementById('results-container');
+        const startWizardBtn = document.getElementById('start-wizard-btn');
+        const selectedCountSpan = document.getElementById('selected-count');
+        
+        let userName = '';
+
+        startSearchBtn.addEventListener('click', () => {
+            userName = document.getElementById('search-name').value;
+            if (userName.trim() === '') {
+                alert('Vänligen ange ditt namn.');
+                return;
+            }
+
+            searchPhase.style.display = 'none';
+            loadingPhase.style.display = 'block';
+
+            // Regelstyrd logik
+            const relevantServices = ALL_SERVICES; // För demon visas alla
+            
+            setTimeout(() => {
+                loadingPhase.style.display = 'none';
+                selectionPhase.style.display = 'block';
+                renderServiceSelection(relevantServices);
+            }, 1500);
+        });
+        
+        function renderServiceSelection(foundServices) {
+            const bankidServices = foundServices.filter(s => s.method === 'bankid');
+            const emailServices = foundServices.filter(s => s.method === 'email' || s.method === 'manual');
+            
+            resultsContainer.innerHTML = '';
+
+            if (bankidServices.length > 0) {
+                resultsContainer.innerHTML += createSectionHTML('Enkel borttagning (med BankID)', 'Verifiera dig säkert och snabbt.', bankidServices, 'shield');
+            }
+            if (emailServices.length > 0) {
+                resultsContainer.innerHTML += createSectionHTML('Manuell borttagning (via E-post)', 'Kräver att du skickar ett e-postmeddelande. Vi hjälper dig med texten.', emailServices, 'envelope');
+            }
+
+            updateSelectionCount();
+        }
+
+        function createSectionHTML(title, subtitle, services, icon) {
+            const iconSvg = icon === 'shield' ? `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 20.944A12.02 12.02 0 0012 22a12.02 12.02 0 009-1.056h0z" /></svg>` 
+            : `<svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>`;
+
+            return `
+                <div>
+                    <div class="flex items-center space-x-3 mb-4">
+                        ${iconSvg}
+                        <div>
+                            <h2 class="text-xl font-semibold text-gray-800">${title}</h2>
+                            <p class="text-sm text-gray-500">${subtitle}</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        ${services.map(s => createCardHTML(s)).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        function createCardHTML(service) {
+            return `
+                <div class="border border-gray-200 p-4 rounded-lg flex items-start space-x-4">
+                    <div class="flex-1">
+                        <h3 class="font-semibold text-gray-800">${service.name}</h3>
+                        <p class="text-sm text-gray-500">${service.description}</p>
+                    </div>
+                    <input type="checkbox" id="cb-${service.id}" data-service-id="${service.id}" class="h-6 w-6 rounded border-gray-300 text-green-600 focus:ring-green-500 mt-1" checked>
+                </div>
+            `;
+        }
+        
+        function updateSelectionCount() {
+            const selectedCheckboxes = resultsContainer.querySelectorAll('input[type="checkbox"]:checked');
+            const count = selectedCheckboxes.length;
+            selectedCountSpan.textContent = count;
+            startWizardBtn.disabled = count === 0;
+        }
+
+        resultsContainer.addEventListener('change', updateSelectionCount);
+
+        // --- WIZARD LOGIC ---
+        let userPlan = [];
+        let currentStep = 0;
+        const wizardStepContainer = document.getElementById('wizard-step');
+        const nextButton = document.getElementById('next-button');
+        const progressBar = document.getElementById('progress-bar');
+        const progressText = document.getElementById('progress-text');
+
+        startWizardBtn.addEventListener('click', () => {
+            const selectedIds = Array.from(resultsContainer.querySelectorAll('input[type="checkbox"]:checked')).map(cb => cb.dataset.serviceId);
+            userPlan = ALL_SERVICES.filter(service => selectedIds.includes(service.id));
+            if(userPlan.length === 0) return;
+
+            userPlan.push({ id: 'slutfört', name: 'Slutfört!', method: 'done', instructions: ['Bra jobbat! Du har nu gått igenom din personliga plan.', 'För en komplett genomsökning, överväg vår avancerade Expert-tjänst.'], url: '#' });
+
+            selectionPhase.style.display = 'none';
+            wizardPhase.style.display = 'block';
+            renderWizardStep(currentStep);
+        });
+
+        function renderWizardStep(stepIndex) {
+            const stepData = userPlan[stepIndex];
+            const totalSteps = userPlan.length;
+
+            let contentHTML = '';
+
+            if (stepData.method === 'bankid' || stepData.method === 'manual') {
+                contentHTML = `
+                    <div class="bg-yellow-50 border-l-4 border-yellow-400 text-yellow-800 p-4 rounded-md mb-5">
+                        <h4 class="font-bold">💡 Instruktioner:</h4>
+                        <ul class="list-disc list-inside mt-2 text-sm">${stepData.instructions.map(i => `<li>${i}</li>`).join('')}</ul>
+                    </div>
+                    <a href="${stepData.url}" target="_blank" class="w-full text-center block bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 border border-gray-300 rounded-lg shadow-sm transition duration-300">Öppna ${stepData.name} i en ny flik</a>
+                `;
+            } else if (stepData.method === 'email') {
+                const mailBody = stepData.emailBody.replace(/\[DITT NAMN HÄR\]/g, userName || '[DITT NAMN HÄR]');
+                const mailtoLink = `mailto:${stepData.contactEmail}?subject=${encodeURIComponent(stepData.subject)}&body=${encodeURIComponent(mailBody)}`;
+                contentHTML = `
+                    <p class="text-sm text-gray-600 mb-4">Denna tjänst kräver att du skickar ett e-postmeddelande. Vi har förberett allt åt dig.</p>
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Till:</label>
+                            <p class="mt-1 p-2 bg-gray-100 rounded-md text-sm">${stepData.contactEmail}</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Ämne:</label>
+                            <p class="mt-1 p-2 bg-gray-100 rounded-md text-sm">${stepData.subject}</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700">Meddelande:</label>
+                            <textarea id="email-body" rows="8" class="mt-1 block w-full p-2 border border-gray-300 rounded-lg text-sm" readonly>${mailBody}</textarea>
+                        </div>
+                        <div class="flex flex-col sm:flex-row gap-3 relative">
+                           <button id="copy-btn" class="w-full sm:w-1/2 text-center block bg-white hover:bg-gray-100 text-gray-800 font-semibold py-2 px-4 border border-gray-300 rounded-lg shadow-sm transition duration-300">Kopiera text</button>
+                           <a href="${mailtoLink}" class="w-full sm:w-1/2 text-center block bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg shadow-sm transition duration-300">Öppna i E-postklient</a>
+                           <div id="copy-feedback" class="copied-feedback">Kopierat!</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            wizardStepContainer.innerHTML = `
+                <div class="bg-gray-50 p-6 rounded-lg">
+                    <h2 class="text-xl font-semibold text-gray-900 mb-4">${stepData.name}</h2>
+                    ${contentHTML}
+                    ${stepData.id !== 'slutfört' ? `<div class="mt-6"><label class="flex items-center cursor-pointer"><input type="checkbox" id="step-checkbox" class="h-5 w-5 rounded border-gray-300 text-green-600 focus:ring-green-500"><span class="ml-3 text-gray-700 font-medium">Jag har slutfört detta steg.</span></label></div>` : ''}
+                </div>
+            `;
+            
+            const checkbox = wizardStepContainer.querySelector('#step-checkbox');
+            if (checkbox) checkbox.addEventListener('change', () => { nextButton.disabled = !checkbox.checked; });
+            else {
+                nextButton.disabled = false;
+                nextButton.textContent = "Läs mer om Expert-tjänsten";
+            }
+            
+            const copyBtn = wizardStepContainer.querySelector('#copy-btn');
+            if(copyBtn) {
+                copyBtn.addEventListener('click', () => {
+                    const emailBody = document.getElementById('email-body');
+                    emailBody.select();
+                    document.execCommand('copy');
+                    
+                    const feedback = document.getElementById('copy-feedback');
+                    feedback.style.opacity = '1';
+                    setTimeout(() => { feedback.style.opacity = '0'; }, 1500);
+                });
+            }
+
+            const progressPercentage = ((stepIndex + 1) / totalSteps) * 100;
+            progressBar.style.width = `${progressPercentage}%`;
+            progressText.textContent = `Steg ${stepIndex + 1} av ${totalSteps}`;
+        }
+        
+        nextButton.addEventListener('click', () => {
+             if (userPlan[currentStep].id === 'slutfört') {
+                alert('Här skulle du länkas till sidan för betaltjänsten!');
+                return;
+            }
+            if (currentStep < userPlan.length - 1) {
+                currentStep++;
+                renderWizardStep(currentStep);
+                nextButton.disabled = true;
+            }
+        });
+    });
+    </script>
+</body>
+</html>
+
